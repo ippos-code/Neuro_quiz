@@ -223,7 +223,7 @@ function route(){return(location.hash||'#home').slice(1)||'home'}
 function render(){if(!D)return;const r=route();window.scrollTo(0,0);if(SIM)stopSim();S=null;LS=null;
   if(r==='home')home();else if(r==='teoria')teoria();else if(r.startsWith('teoria-'))scheda(r.slice(7));else if(r==='domande')domande();
   else if(r==='simulatori')simulatori();else if(r==='altro')altro();else if(r==='errori')errori();else if(r==='docente')docente();
-  else if(r==='ultimo')ultimo();else if(r==='cerca')cerca();else home()}
+  else if(r==='ultimo')ultimo();else if(r==='cerca')cerca();else if(r==='backup')backup();else home()}
 
 /* ---------- statistiche ---------- */
 function stats(list){let seen=0,ok=0,wr=0;for(const q of list){const r=P.q[q.id];if(r){seen++;if(r.l)ok++}if(r&&r.w)wr++}return{n:list.length,seen,ok,wr}}
@@ -409,7 +409,7 @@ function lesQ(){const it=LS.items[LS.i];setTop('Sede della lesione',true);const 
 
 /* ---------- ALTRO ---------- */
 function altro(){setTop('Altro',false);const wr=D.q.filter(q=>P.q[q.id]&&P.q[q.id].w).length,dc=D.q.filter(q=>real(q)&&(q.lv==='giallo'||q.lv==='rosso'||q.doc)).length;
-  V.innerHTML=`<h1>Altro</h1>${[['errori','Ripasso errori',`${wr} domande da rifare finché non le indovini ${STREAK} volte di seguito`],['docente','Risposte del docente da ricordare',`${dc} domande in cui la risposta d'esame si discosta dalla letteratura o è stata scelta da te`],['ultimo','Modalità «Ultimo giorno»','★ della teoria, domande uscite più volte, ultimo appello e risposte del docente'],['cerca','Ricerca','In tutte le domande e le schede']].map(([h,t,d])=>`<a class="card res" style="display:block" href="#${h}"><h2>${t}</h2><span class="mut">${d}</span></a>`).join('')}`}
+  V.innerHTML=`<h1>Altro</h1>${[['errori','Ripasso errori',`${wr} domande da rifare finché non le indovini ${STREAK} volte di seguito`],['docente','Risposte del docente da ricordare',`${dc} domande in cui la risposta d'esame si discosta dalla letteratura o è stata scelta da te`],['ultimo','Modalità «Ultimo giorno»','★ della teoria, domande uscite più volte, ultimo appello e risposte del docente'],['cerca','Ricerca','In tutte le domande e le schede'],['backup','Backup dei progressi','Crea un codice da copiare e incollare per spostare i progressi su un altro telefono o computer, o per tenerne una copia']].map(([h,t,d])=>`<a class="card res" style="display:block" href="#${h}"><h2>${t}</h2><span class="mut">${d}</span></a>`).join('')}`}
 function errori(){setTop('Ripasso errori',true);stack=[()=>go('altro')];const L3=D.q.filter(q=>P.q[q.id]&&P.q[q.id].w);
   V.innerHTML=`<h1>Ripasso errori</h1><p class="mut">Una domanda sbagliata resta qui finché non la indovini ${STREAK} volte di seguito. Ogni errore azzera la serie.</p>
   ${L3.length?`<button class="btn pri" id="eg">Ripassa (${L3.length})</button>`+L3.map(q=>`<a class="res" href="#" data-id="${q.id}"><span class="dot ${q.lv}"></span> <b>${esc(q.id)}</b> ${esc(q.x)}<br><small>serie attuale: ${P.q[q.id].s}/${STREAK}</small></a>`).join(''):'<p>Nessuna domanda da ripassare.</p>'}`;
@@ -428,6 +428,22 @@ function ultimo(){setTop('Ultimo giorno',true);stack=[()=>go('altro')];const dec
     div.innerHTML=`<h3>Uscite più volte o all'ultimo appello</h3><ul>${top.map(h=>`<li>${h}</li>`).join('')}</ul><details><summary>Tutte le altre nozioni ★ (${rest.length})</summary><ul>${rest.map(h=>`<li>${h}</li>`).join('')}</ul></details>`;
     div.addEventListener('click',e=>{const a=e.target.closest('a.q');if(!a)return;e.preventDefault();openOne(Q(a.dataset.q))})});
   $('#ud').onclick=()=>startQuiz(groupCases(shuffle(deck)),{title:'Ultimo giorno',mode:'quiz'});$('#uf').onclick=()=>startQuiz(groupCases(shuffle(deck)),{title:'Ultimo giorno',mode:'flash'})}
+function exportCode(){const o={v:1,q:{},s:P.sims};for(const[k,r]of Object.entries(P.q))o.q[k]=[r.n||0,r.c||0,r.s||0,r.w||0,r.l||0,Math.round((r.t||0)/1000)];
+  return'NEURO1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
+function importCode(str){const t=String(str||'').replace(/\s+/g,'');if(!t.startsWith('NEURO1:'))throw new Error('il codice deve iniziare con «NEURO1:»');
+  const o=JSON.parse(decodeURIComponent(escape(atob(t.slice(7)))));if(!o||o.v!==1||typeof o.q!=='object')throw new Error('codice non valido');
+  const q={};for(const[k,a]of Object.entries(o.q)){if(!Array.isArray(a)||!D.qmap[k])continue;q[k]={n:+a[0]||0,c:+a[1]||0,s:+a[2]||0,w:a[3]?1:0,l:a[4]?1:0,t:(+a[5]||0)*1000}}
+  const sims=Array.isArray(o.s)?o.s.filter(x=>x&&typeof x.t==='number'&&typeof x.v==='number').map(x=>({t:x.t,v:x.v,p:x.p?1:0,n:+x.n||30})):[];
+  return{q,sims}}
+function backup(){setTop('Backup dei progressi',true);stack=[()=>go('altro')];const code=exportCode(),nq=Object.keys(P.q).length;
+  V.innerHTML=`<h1>Backup dei progressi</h1><p class="mut">I progressi stanno nel browser di questo dispositivo. Con questo codice li porti su un altro telefono o computer, o ne tieni una copia di sicurezza.</p>
+  <div class="card"><h2>1. Copia il codice da qui</h2><p class="sm">Contiene ${nq} domande già fatte e ${P.sims.length} simulazioni. Copialo e incollalo dove ti è comodo ritrovarlo: un messaggio WhatsApp o Telegram a te stesso, una nota, una mail.</p>
+  <textarea id="exp" readonly aria-label="Codice dei progressi">${esc(code)}</textarea><div class="row"><button class="btn pri" id="cp">Copia il codice</button></div><p class="sm mut" id="cpm"></p></div>
+  <div class="card"><h2>2. Incollalo sull'altro dispositivo</h2><p class="sm">Apri l'app sull'altro dispositivo, vai in Altro → Backup dei progressi e incolla il codice qui sotto. I progressi si uniscono a quelli già presenti: per ogni domanda vale il tentativo più recente.</p>
+  <textarea id="imp" placeholder="Incolla qui il codice che inizia con NEURO1:" aria-label="Codice da importare"></textarea><div class="row"><button class="btn pri" id="im">Importa</button></div><p class="sm" id="imm"></p></div>`;
+  $('#cp').onclick=async()=>{const ta=$('#exp');try{await navigator.clipboard.writeText(code);$('#cpm').textContent='Copiato. Ora incollalo in un messaggio a te stesso o in una nota.'}catch(e){ta.focus();ta.select();try{document.execCommand('copy');$('#cpm').textContent='Copiato.'}catch(e2){$('#cpm').textContent='Il testo è selezionato: tieni premuto e scegli «Copia».'}}};
+  $('#exp').onfocus=e=>e.target.select();
+  $('#im').onclick=()=>{const m=$('#imm');try{const r=importCode($('#imp').value);const n=Object.keys(r.q).length;mergeRemote(r);save();m.textContent=`Fatto: importati i dati di ${n} domande e ${r.sims.length} simulazioni.`;m.style.color='var(--g)';$('#imp').value=''}catch(e){m.textContent='Non riesco a leggere il codice: '+e.message+'. Controlla di averlo copiato tutto.';m.style.color='var(--r)'}}}
 let lastQ='';
 function cerca(){setTop('Ricerca',true);stack=[()=>go('altro')];
   V.innerHTML=`<h1>Ricerca</h1><input type="search" id="sq" placeholder="es. nimodipina, Wallenberg, finestra terapeutica" value="${esc(lastQ)}" aria-label="Cerca"><div id="sr"></div>`;
